@@ -1,156 +1,99 @@
-# Implementation Plan: Multi-tenant User Management System
+# Implementation Plan: User Management & Attendance System
 
-## Core Technologies
-- **Framework:** Next.js 14+ (App Router)
-- **Database:** PostgreSQL
-- **ORM:** Prisma
-- **Authentication:** NextAuth.js (Credentials Provider)
-- **Validation:** Zod
-- **Styling:** Tailwind CSS with Shadcn UI / Radix UI primitives
-- **Localization:** English (en) and Khmer (km)
+## System Overview
+A comprehensive multi-tenant User Management & Attendance System built with Next.js 14+ (App Router) and PostgreSQL. The system features department management, user CRUD operations, an attendance tracker (check-in/out), and full EN/KM localization.
 
 ---
 
-## Phase 1: Environment Setup
+## 1. Database Connection & Environment
 
-1. **Environment Variables (`.env`)**
-   Configure the database connection with the specified credentials:
-   ```env
-   DATABASE_URL="postgresql://user:password@localhost:5432/user_management_db"
-   NEXTAUTH_SECRET="your-super-secret-key-change-in-production"
-   NEXTAUTH_URL="http://localhost:3000"
-   ```
+### ORM
+- **Prisma** (PostgreSQL)
 
-2. **Docker Compose (Optional for Local DB)**
-   Create `docker-compose.yml` to spin up the local PostgreSQL database:
-   ```yaml
-   version: '3.8'
-   services:
-     postgres:
-       image: postgres:15
-       environment:
-         POSTGRES_USER: user
-         POSTGRES_PASSWORD: password
-         POSTGRES_DB: user_management_db
-       ports:
-         - "5432:5432"
-       volumes:
-         - pgdata:/var/lib/postgresql/data
-   volumes:
-     pgdata:
-   ```
+### Environment Variables
+Configure the `.env` file with the following variables:
+```env
+DATABASE_URL="postgresql://user:password@localhost:5432/user_management_db"
+NEXTAUTH_URL="http://localhost:3000"
+NEXTAUTH_SECRET="your_secure_random_string"
+```
+
+### Migration
+To initialize the database schema, run the following command. The agent must execute this command after generating the schema:
+```bash
+npx prisma migrate dev --name init_system
+```
 
 ---
 
-## Phase 2: Prisma Schema & Multi-tenancy
+## 2. Core Feature Requirements
 
-1. **Initialize Prisma**
-   Run `npx prisma init` to configure the prisma directory and schema.
+### Department Management
+- Users must be assigned to a specific **Department** (e.g., IT, HR, Marketing).
 
-2. **Define Models (`prisma/schema.prisma`)**
-   Ensure direct connection with the provided credentials.
-   ```prisma
-   generator client {
-     provider = "prisma-client-js"
-   }
+### User CRUD
+- Full Admin capabilities: Create, Read, Update, and Delete user profiles.
 
-   datasource db {
-     provider = "postgresql"
-     url      = env("DATABASE_URL")
-   }
+### Attendance System
+- Log `check_in` and `check_out` timestamps.
+- Track calendar dates and calculate `total_hours_worked` per active session.
+- **Validation**: Prevent double check-ins if a session is already active (i.e., missing a check-out).
 
-   enum Role {
-     SUPER_ADMIN
-     ORG_ADMIN
-     USER
-   }
-
-   model Organization {
-     id        String   @id @default(cuid())
-     name      String
-     slug      String   @unique
-     users     User[]
-     createdAt DateTime @default(now())
-     updatedAt DateTime @updatedAt
-   }
-
-   model User {
-     id             String       @id @default(cuid())
-     email          String       @unique
-     passwordHash   String
-     role           Role         @default(USER)
-     
-     organization   Organization @relation(fields: [organizationId], references: [id])
-     organizationId String
-     
-     createdAt      DateTime     @default(now())
-     updatedAt      DateTime     @updatedAt
-
-     @@index([email])
-     @@index([organizationId])
-   }
-   ```
+### Multi-language Support
+- All UI labels, hints, and error messages must be available in **English (en)** and **Khmer (km)**.
 
 ---
 
-## Phase 3: Automated Migration & Seeding Logic
+## 3. Data Seeding (Crucial)
 
-1. **Create Seed Script (`prisma/seed.ts`)**
-   Use `bcrypt` or `argon2` to safely hash passwords. 
-   The seed script must perform the following actions sequentially:
-   - Create a **Global Organization**.
-   - Create a primary admin account attached to the Global Organization with:
-     - **Email:** `admin`
-     - **Password:** `admin12345` (hashed prior to insertion)
-     - **Role:** `SUPER_ADMIN`
-   - Create **2 Mock Organizations**.
-   - Generate **10 Mock Users** with realistic names/emails and roles (`ORG_ADMIN` or `USER`), distributed across the 2 mock organizations.
+Generate a `prisma/seed.ts` file that executes the following database seed sequence:
 
-2. **Configure Seed Execution**
-   Update `package.json` to include the seeder:
-   ```json
-   "prisma": {
-     "seed": "npx ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
-   }
-   ```
-
-3. **Automated Migration**
-   Run the migration to initialize the schema and populate the mock data automatically:
-   ```bash
-   npx prisma migrate dev --name init
-   ```
+1. **Create 3 Departments**: `Administration`, `Engineering`, and `Sales`.
+2. **Primary Admin Account**:
+   - **Email**: `admin@example.com`
+   - **Password**: `admin12345` (Must be hashed via `bcrypt` before insertion)
+   - **Role**: `ADMIN`
+   - **Department**: `Administration`
+3. **Mock Data Generation**:
+   - Generate 15 dummy users distributed across different departments.
+   - Attach 5 mock attendance records to each user (ensure check-in and check-out logic is physically realistic and correctly scoped).
 
 ---
 
-## Phase 4: Auth Implementation
+## 4. Implementation Phases for the Agent
 
-1. **NextAuth Configuration (`app/api/auth/[...nextauth]/route.ts`)**
-   - Setup NextAuth with the `CredentialsProvider`.
-   - In the `authorize` callback:
-     - Search the database for the user by email using Prisma.
-     - Validate the submitted password against the user's stored `passwordHash` using bcrypt/argon2.
-   - Utilize `jwt` and `session` callbacks to inject the user's `id`, `role`, and `organizationId` into the active session for Role-Based Access Control (RBAC).
+### Phase 1: Prisma Schema
+- Define `User`, `Department`, and `Attendance` models with correct 1-to-N relationships.
+- Ensure all lookup fields and timestamps are accurately mapped.
 
-2. **Input Validation (`lib/validations/auth.ts`)**
-   - Use `zod` to enforce strict schema validation for login inputs (e.g., valid email format, min password length) before processing authentication.
+### Phase 2: Auth Layer
+- Implement `NextAuth.js` using the **Credentials Provider** for the admin login.
+- Ensure the login session correctly persists user roles and handles unauthorized redirects.
+
+### Phase 3: Admin Dashboard
+- Implement a **User Directory** view with dynamic filters for Departments.
+- Implement an **Attendance Log** view displaying historical check-in/out times.
+
+### Phase 4: User Actions
+- Create secure API routes or Server Actions for `handleCheckIn` and `handleCheckOut`.
+- Ensure server-side validation against concurrent active sessions.
+
+### Phase 5: Localization
+- Setup `next-intl` (or a custom dictionary approach) for dynamic EN/KM switching.
+- Ensure middleware correctly interprets the `[lang]` parameter in the URL.
 
 ---
 
-## Phase 5: Dashboard UI & Access Control
+## 5. Specific Agent Instructions
 
-1. **Security Middleware (`middleware.ts`)**
-   - Create a robust Next.js middleware to protect specific routes.
-   - Restrict the `/admin` route explicitly; verify the session token and ensure the user holds the `SUPER_ADMIN` role.
-   - Non-authenticated or insufficiently permissioned users must be redirected to `/login` or a `403 Forbidden` page.
+### Time Logic
+- **Storage**: Ensure dates and timestamps are stored natively in UTC in PostgreSQL.
+- **Display**: Convert and display times strictly in the user's local timezone (specifically `Asia/Phnom_Penh`). Never display UTC directly to the dashboard user.
 
-2. **Admin Dashboard UI (`app/[lang]/admin/page.tsx`)**
-   - Build the dashboard favoring **Type Setup & Server Components (RSC)** for data fetching.
-   - Query the 10 seeded database users directly at the server level via Prisma.
-   - Display a highly polished Data Table containing user details (Email, Role, Organization).
-   - Base UI interactions on atomic design principles (using Shadcn UI/Radix). Limit client side logic (`'use client'`) strictly to interactive components like dropdowns or row-selects.
-   - Maintain filtering, sorting, or pagination states purely in **URL search parameters** to keep the dashboard bookmarkable and performant.
+### UI Layout & Typography
+- **Framework**: Use Tailwind CSS combined with Shadcn UI components.
+- **Typography (Khmer)**: Use the **'Kantumruy Pro'** font for Khmer localization. 
+- **Important Style Rule**: Enforce a `1.5+` line-height (`leading-relaxed` or custom metric) on Khmer text elements to guarantee readability and avoid vertical clipping, which is common with Khmer scripts.
 
-3. **Localization (km & en)**
-   - Utilize dynamic route parameter `[lang]` explicitly for i18n routing.
-   - Store UI copy inside dictionaries (`en.json`, `km.json`).
-   - Specifically translate navigation, table headers (e.g., `"Email" -> "អ៊ីមែល"`), and NextAuth forms to seamlessly transition between English and Khmer based on the URL context.
+### Validation
+- All forms, inputs, and API payloads must be strictly validated using **Zod**. Every API route must implement strict error-handling.
