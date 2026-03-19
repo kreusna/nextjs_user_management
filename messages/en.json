@@ -1,0 +1,33 @@
+{
+  "Common": {
+    "login": "Login",
+    "logout": "Logout",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "save": "Save",
+    "actions": "Actions"
+  },
+  "Dashboard": {
+    "title": "Admin Dashboard",
+    "users": "User Directory",
+    "attendance": "Attendance Log"
+  },
+  "Users": {
+    "title": "Users",
+    "add_user": "Add User",
+    "edit_user": "Edit User",
+    "role": "Role",
+    "department": "Department",
+    "all_departments": "All Departments"
+  },
+  "Attendance": {
+    "title": "Attendance",
+    "check_in": "Check In",
+    "check_out": "Check Out",
+    "date": "Date",
+    "time": "Time",
+    "total_hours": "Total Hours"
+  }
+}
