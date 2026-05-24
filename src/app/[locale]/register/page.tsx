@@ -35,11 +35,11 @@ export default function RegisterPage() {
 
         <form onSubmit={onSubmit} style={styles.form}>
           <div style={styles.inputGroup}>
-            <label htmlFor="name">Full Name</label>
+            <label htmlFor="departmentID">Department ID</label>
             <input
               type="text"
-              id="name"
-              name="name"
+              id="departmentID"
+              name="departmentID"
               required
               style={styles.input}
             />

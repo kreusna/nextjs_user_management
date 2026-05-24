@@ -9,7 +9,7 @@ import { hash } from "bcrypt";
 const prisma = new PrismaClient();
 
 export async function handleRegister(formData: FormData) {
-  const departmentId = formData.get("name") as string;
+  const departmentId = formData.get("departmentID") as string;
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
 
